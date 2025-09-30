@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>فاتورة إلكترونية — إدخال + معاينة + ZATCA + معروف + شعار</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{--border:#e5e7eb;--muted:#6b7280;--text:#111}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:#fff;color:var(--text);margin:0}
+    header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--border);padding:10px 16px}
+    .container{max-width:1080px;margin:0 auto;padding:16px}
+    .grid{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .card{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
+    .title{margin:0 0 8px;font-weight:800}
+    .label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+    .input{width:100%;height:38px;border:1px solid var(--border);border-radius:10px;padding:8px;outline:none;font-size:13px}
+    .input:focus{border-color:#9ca3af;box-shadow:0 0 0 2px rgba(0,0,0,0.05)}
+    .btn{padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:pointer;font-size:13px}
+    .btn:hover{background:#f9fafb}
+    .btn-primary{background:#111;color:#fff;border-color:#111}
+    .small{font-size:12px;color:var(--muted)}
+    table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+    thead th{background:#f3f4f6;border-bottom:2px solid var(--border);padding:10px;text-align:right}
+    tbody td{padding:10px;vertical-align:top;border-bottom:1px solid var(--border)}
+    .sum-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin:2px 0}
+    .badge{display:inline-block;font-size:12px;background:#f3f4f6;border:1px solid var(--border);border-radius:999px;padding:3px 8px;margin:3px 3px 0 0}
+    .muted{color:var(--muted)}
+    .danger{color:#b00020}
+    nav.tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:10px}
+    nav.tabs button{border:none;background:transparent;padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;border-radius:8px 8px 0 0}
+    nav.tabs button.active{border-color:#111;background:#f9fafb;font-weight:700}
+    /* شعار ثابت المقاس (بدون حدود) */
+    .logo-box{width:140px;height:90px;border:none;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:transparent;margin-top:8px}
+    .logo-box img{max-width:100%;max-height:100%;display:block}
+    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+    @media print{
+      button, header, nav, .editor{display:none !important}
+      @page{size:A4;margin:10mm}
+      #invoice, table, tr, td, th{page-break-inside:avoid !important}
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <h1 class="title" style="font-size:18px;margin:0">فاتورة إلكترونية (ZATCA + معروف)</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="go-form">نموذج الإدخال</button>
+        <button class="btn" id="go-preview">معاينة</button>
+        <button class="btn btn-primary" id="btn-print">طباعة / حفظ PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button class="active" id="tab-form">نموذج الإدخال</button>
+      <button id="tab-preview">المعاينة</button>
+    </nav>
+
+    <!-- نموذج الإدخال -->
+    <section class="editor" id="form-section">
+      <div class="grid">
+        <section class="card">
+          <h3 class="title">بيانات البائع</h3>
+          <label class="label">الاسم التجاري</label>
+          <input class="input" id="seller-name" value="Heln Cake.Sa" />
+          <label class="label">الرقم الضريبي (VAT)</label>
+          <input class="input" id="seller-vat" value="3000000000" />
+          <label class="label">السجل التجاري (اختياري)</label>
+          <input class="input" id="seller-cr" value="" />
+          <label class="label">العنوان</label>
+          <input class="input" id="seller-addr" value="الخبر، المملكة العربية السعودية" />
+          <label class="label">الهاتف</label>
+          <input class="input" id="seller-phone" value="+966500000000" />
+          <label class="label">البريد الإلكتروني</label>
+          <input class="input" id="seller-email" value="info@helncake.sa" />
+          <label class="label">رقم معروف (اختياري)</label>
+          <input class="input" id="seller-maroof" value="327892" />
+          <div style="margin-top:8px">
+            <label class="label">شعار (اختياري) — يُعرض في مربع ثابت أسفل الاسم</label>
+            <input class="input" id="seller-logo" type="file" accept="image/*" />
+            <div class="small">إذا رفعت صورة، ستظهر في المربع بنفس المقاس في الرأس. زر إزالة: <button class="btn" id="btn-clear-logo">إزالة الشعار</button></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3 class="title">بيانات العميل</h3>
+          <label class="label">اسم العميل</label>
+          <input class="input" id="buyer-name" value="شركة الخليج الطبية المحدودة" />
+          <label class="label">رقم ضريبي (إن وجد)</label>
+          <input class="input" id="buyer-vat" value="300150295300003" />
+          <label class="label">سجل تجاري (اختياري)</label>
+          <input class="input" id="buyer-cr" value="2052000357" />
+        </section>
+
+        <section class="card">
+          <h3 class="title">بيانات الفاتورة</h3>
+          <label class="label">رقم الفاتورة</label>
+          <input class="input" id="inv-number" value="HN00065" />
+          <label class="label">الرقم المرجعي</label>
+          <input class="input" id="inv-ref" value="" />
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <div>
+              <label class="label">تاريخ (ميلادي)</label>
+              <input class="input" id="inv-date" type="date" />
+            </div>
+            <div>
+              <label class="label">الوقت</label>
+              <input class="input" id="inv-time" type="time" />
+            </div>
+          </div>
+          <label class="label">العملة</label>
+          <input class="input" id="inv-currency" value="SAR" />
+          <label class="label">نسبة الضريبة %</label>
+          <input class="input" id="inv-vat" type="number" value="15" />
+          <label class="label">الخصم (٪)</label>
+          <input class="input" id="inv-discount" type="number" value="0" />
+          <label class="label">ملاحظات</label>
+          <textarea class="input" id="inv-notes" rows="2">شكرًا لتعاملكم معنا.</textarea>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top:12px">
+        <h3 class="title">البنود</h3>
+        <div id="items"></div>
+        <button class="btn" id="btn-add" style="width:100%;margin-top:8px">+ إضافة بند</button>
+      </section>
+    </section>
+
+    <!-- المعاينة -->
+    <section id="preview-section" style="display:none">
+      <div id="invoice" style="background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,0.05);overflow:hidden">
+        <!-- رأس (QR يسار، بيانات البائع يمين + شعار أسفل الاسم) -->
+        <div style="padding:18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start">
+          <!-- QR يسار -->
+          <div style="text-align:center">
+            <h2 style="font-size:16px;font-weight:800;margin:0 0 6px">فاتورة</h2>
+            <div id="qrcode" style="margin:4px auto"></div>
+          </div>
+          <!-- بيانات البائع يمين + شعار -->
+          <div style="text-align:right">
+            <h2 id="pv-seller-name" style="font-size:16px;font-weight:800;margin:0">Heln Cake.Sa</h2>
+            <div class="muted" id="pv-seller-addr" style="font-size:12px;margin-top:2px">الخبر، المملكة العربية السعودية</div>
+            <div id="pv-logo-box" class="logo-box" style="display:none"></div>
+          </div>
+        </div>
+
+        <!-- صناديق معلومات -->
+        <div style="padding:16px;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="card" style="margin:0">
+            <h4 class="title" style="margin:0 0 6px">بيانات العميل</h4>
+            <p style="margin:2px 0">العميل: <strong id="pv-buyer-name"></strong></p>
+            <div><span class="badge" id="pv-buyer-vat-wrap" style="display:none">رقم ضريبي: <span id="pv-buyer-vat"></span></span></div>
+            <div><span class="badge" id="pv-buyer-cr-wrap" style="display:none">سجل تجاري: <span id="pv-buyer-cr"></span></span></div>
+          </div>
+          <div class="card" style="margin:0">
+            <h4 class="title" style="margin:0 0 6px">بيانات البائع</h4>
+            <p style="margin:2px 0">رقم الفاتورة: <strong id="pv-inv-number"></strong></p>
+            <p id="pv-inv-ref-wrap" style="margin:2px 0;display:none">الرقم المرجعي: <strong id="pv-inv-ref"></strong></p>
+            <p style="margin:2px 0">التاريخ (ميلادي): <strong id="pv-date"></strong></p>
+            <div><span class="badge" id="pv-seller-vat-wrap" style="display:none">الرقم الضريبي: <span id="pv-seller-vat"></span></span></div>
+            <div><span class="badge" id="pv-seller-cr-wrap" style="display:none">سجل تجاري: <span id="pv-seller-cr"></span></span></div>
+            <div><span class="badge" id="pv-seller-maroof-wrap" style="display:none">رقم معروف: <span id="pv-seller-maroof"></span></span></div>
+            <p id="pv-seller-phone-wrap" style="margin:2px 0;display:none">هاتف: <span id="pv-seller-phone"></span></p>
+            <p id="pv-seller-email-wrap" style="margin:2px 0;display:none">بريد: <span id="pv-seller-email"></span></p>
+          </div>
+        </div>
+
+        <!-- جدول البنود -->
+        <div style="padding:0 16px 14px">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>البند</th>
+                <th style="width:90px">الكمية</th>
+                <th style="width:120px">السعر</th>
+                <th style="width:120px">الخصم</th>
+                <th style="width:140px">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody id="pv-rows"></tbody>
+          </table>
+        </div>
+
+        <!-- المجاميع -->
+        <div style="padding:14px;border-top:1px solid var(--border);display:grid;gap:6px">
+          <div class="sum-row"><span>الإجمالي قبل الخصم</span><strong id="pv-sub"></strong></div>
+          <div class="sum-row" id="pv-discount-wrap" style="display:none"><span id="pv-discount-label"></span><strong class="danger" id="pv-discount"></strong></div>
+          <div class="sum-row"><span>الإجمالي بعد الخصم</span><strong id="pv-taxable"></strong></div>
+          <div class="sum-row"><span>ضريبة القيمة المضافة (<span id="pv-vat-rate"></span>%)</span><strong id="pv-vat"></strong></div>
+          <div class="sum-row" style="font-size:15px"><span>الإجمالي النهائي</span><strong id="pv-grand"></strong></div>
+        </div>
+
+        <!-- معروف داخل نفس الصفحة (بدون رابط) -->
+        <div style="padding:12px;border-top:1px solid var(--border);text-align:center">
+          <div class="muted" style="font-weight:700">معروف</div>
+          <div id="qrcode-maroof" style="display:inline-block;margin-top:4px"></div>
+          <p class="muted" id="pv-notes" style="margin-top:8px;display:none"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ---------- Utilities ----------
+    const $ = id => document.getElementById(id);
+    const fmt = (n, cur) => `${(Number(n||0)).toFixed(2)} ${cur}`;
+    const round2 = n => Math.round((Number(n||0) + Number.EPSILON)*100)/100;
+
+    function toLocalISOWithOffset(d){
+      const pad = n => String(n).padStart(2,'0');
+      const offMin = -d.getTimezoneOffset();
+      const sign = offMin >= 0 ? '+' : '-';
+      const hh = pad(Math.floor(Math.abs(offMin)/60));
+      const mm = pad(Math.abs(offMin)%60);
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${hh}:${mm}`;
+    }
+
+    function utf8Bytes(str){ if (typeof TextEncoder!=='undefined') return new TextEncoder().encode(str); return Uint8Array.from(unescape(encodeURIComponent(str)), c=>c.charCodeAt(0)); }
+    function base64FromBytes(bin){
+      let binary = ''; for (let i=0;i<bin.length;i++) binary += String.fromCharCode(bin[i]);
+      if (typeof btoa!=='undefined') return btoa(binary);
+      return Buffer.from(bin).toString('base64');
+    }
+    function encodeTLV(fields){
+      const bytes = [];
+      fields.forEach(({tag, value}) => {
+        const v = utf8Bytes(value);
+        bytes.push(tag);
+        bytes.push(v.length);
+        for (let i=0;i<v.length;i++) bytes.push(v[i]);
+      });
+      return base64FromBytes(Uint8Array.from(bytes));
+    }
+
+    // Init date/time
+    (function initDT(){
+      const now = new Date();
+      $("inv-date").value = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+      $("inv-time").value = now.toTimeString().slice(0,5);
+    })();
+
+    // Items state
+    let items = [
+      { name: "كيك شوكولاتة", qty: 1, price: 350 }
+    ];
+
+    // Logo state
+    let logoData = ""; // DataURL
+
+    function renderItemsEditor() {
+      const wrap = $("items");
+      wrap.innerHTML = "";
+      items.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.style.display = "grid";
+        row.style.gridTemplateColumns = "4fr 2fr 2fr";
+        row.style.gap = "8px";
+        row.style.alignItems = "end";
+        row.style.marginBottom = "8px";
+        row.innerHTML = `
+          <div>
+            <label class="label">البند</label>
+            <input class="input" value="${it.name}" data-idx="${idx}" data-k="name" />
+          </div>
+          <div>
+            <label class="label">الكمية</label>
+            <input class="input" type="number" min="0" value="${it.qty}" data-idx="${idx}" data-k="qty" />
+          </div>
+          <div>
+            <label class="label">السعر</label>
+            <input class="input" type="number" min="0" value="${it.price}" data-idx="${idx}" data-k="price" />
+          </div>
+          <div style="grid-column:1 / -1; display:flex; justify-content:space-between; font-size:12px; color:#555">
+            <span>الإجمالي: ${fmt((Number(it.qty)||0)*(Number(it.price)||0), $("inv-currency").value)}</span>
+            <button class="btn" data-remove="${idx}" style="border-color:#f3d6d6; color:#b00020">حذف</button>
+          </div>
+        `;
+        wrap.appendChild(row);
+      });
+
+      wrap.querySelectorAll("input[data-idx]").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const idx = Number(e.target.getAttribute("data-idx"));
+          const k = e.target.getAttribute("data-k");
+          let v = e.target.value;
+          if (k !== "name") v = Math.max(0, Number(v) || 0);
+          items[idx][k] = v;
+          renderPreview();
+        });
+      });
+      wrap.querySelectorAll("button[data-remove]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.target.getAttribute("data-remove"));
+          items = items.filter((_, i) => i !== idx);
+          renderItemsEditor();
+          renderPreview();
+        });
+      });
+    }
+
+    function totals() {
+      const sub = items.reduce((s, it) => s + (Number(it.qty)||0)*(Number(it.price)||0), 0);
+      const discPct = Math.min(100, Math.max(0, Number($("inv-discount").value)||0));
+      const discAmt = round2(sub * (discPct/100));
+      const taxable = Math.max(0, round2(sub - discAmt));
+      const vatRate = Math.min(100, Math.max(0, Number($("inv-vat").value)||0));
+      const vat = round2(taxable * (vatRate/100));
+      const grand = round2(taxable + vat);
+      return { sub: round2(sub), discPct, discAmt, taxable, vatRate, vat, grand };
+    }
+
+    function renderPreview() {
+      // Seller + Buyer
+      $("pv-seller-name").textContent = $("seller-name").value;
+      $("pv-seller-addr").textContent = $("seller-addr").value;
+
+      // Logo
+      const box = $("pv-logo-box");
+      if (logoData) {
+        box.style.display = "";
+        box.innerHTML = `<img src="${logoData}" alt="logo">`;
+      } else {
+        box.style.display = "none";
+        box.innerHTML = "";
+      }
+
+      $("pv-buyer-name").textContent = $("buyer-name").value || "-";
+      const bv = $("buyer-vat").value.trim();
+      $("pv-buyer-vat-wrap").style.display = bv ? "" : "none";
+      $("pv-buyer-vat").textContent = bv;
+      const bcr = $("buyer-cr").value.trim();
+      $("pv-buyer-cr-wrap").style.display = bcr ? "" : "none";
+      $("pv-buyer-cr").textContent = bcr;
+
+      // Invoice meta
+      $("pv-inv-number").textContent = $("inv-number").value;
+      const ref = $("inv-ref").value.trim();
+      $("pv-inv-ref-wrap").style.display = ref ? "" : "none";
+      $("pv-inv-ref").textContent = ref;
+      const date = $("inv-date").value, time = $("inv-time").value;
+      $("pv-date").textContent = new Date(`${date}T${time}:00`).toLocaleDateString('ar-SA-u-ca-gregory', { day:'2-digit', month:'long', year:'numeric' });
+
+      // Optional seller fields
+      const sv = $("seller-vat").value.trim();
+      $("pv-seller-vat-wrap").style.display = sv ? "" : "none";
+      $("pv-seller-vat").textContent = sv;
+      const scr = $("seller-cr").value.trim();
+      $("pv-seller-cr-wrap").style.display = scr ? "" : "none";
+      $("pv-seller-cr").textContent = scr;
+      const sm = $("seller-maroof").value.trim();
+      $("pv-seller-maroof-wrap").style.display = sm ? "" : "none";
+      $("pv-seller-maroof").textContent = sm;
+      const sph = $("seller-phone").value.trim();
+      $("pv-seller-phone-wrap").style.display = sph ? "" : "none";
+      $("pv-seller-phone").textContent = sph;
+      const sem = $("seller-email").value.trim();
+      $("pv-seller-email-wrap").style.display = sem ? "" : "none";
+      $("pv-seller-email").textContent = sem;
+
+      // Rows
+      const cur = $("inv-currency").value;
+      const t = totals();
+      $("pv-rows").innerHTML = items.map((it, idx) => {
+        const qty = Number(it.qty)||0;
+        const price = Number(it.price)||0;
+        const lineSub = qty*price;
+        const lineDisc = round2(lineSub * (t.discPct/100));
+        const lineAfter = round2(lineSub - lineDisc);
+        return `
+          <tr${idx%2? ' style="background:#f9fafb"':''}>
+            <td>${idx+1}</td>
+            <td>${it.name || '<span class="muted">—</span>'}</td>
+            <td>${qty}</td>
+            <td>${(price).toFixed(2)} ${cur}</td>
+            <td class="danger">-${(lineDisc).toFixed(2)} ${cur}</td>
+            <td style="font-weight:600">${(lineAfter).toFixed(2)} ${cur}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Sums
+      $("pv-sub").textContent = fmt(t.sub, cur);
+      $("pv-discount-wrap").style.display = t.discAmt > 0 ? "" : "none";
+      $("pv-discount").textContent = `-${t.discAmt.toFixed(2)} ${cur}`;
+      $("pv-discount-label").textContent = `الخصم (${t.discPct}%)`;
+      $("pv-taxable").textContent = fmt(t.taxable, cur);
+      $("pv-vat-rate").textContent = t.vatRate.toString();
+      $("pv-vat").textContent = fmt(t.vat, cur);
+      $("pv-grand").textContent = fmt(t.grand, cur);
+
+      const notes = $("inv-notes").value.trim();
+      $("pv-notes").style.display = notes ? "" : "none";
+      $("pv-notes").textContent = notes;
+
+      // ZATCA TLV QR
+      const ts = toLocalISOWithOffset(new Date(`${date}T${time}:00`));
+      const tlvB64 = encodeTLV([
+        { tag: 1, value: $("seller-name").value || "" },
+        { tag: 2, value: $("seller-vat").value || "" },
+        { tag: 3, value: ts },
+        { tag: 4, value: (t.grand).toFixed(2) },
+        { tag: 5, value: (t.vat).toFixed(2) },
+      ]);
+      const qrEl = $("qrcode"); qrEl.innerHTML = "";
+      if (typeof QRCode !== "undefined") new QRCode(qrEl, { text: tlvB64, width:112, height:112 });
+
+      // Maroof QR: يعتمد على رقم معروف في بيانات البائع
+      const code = ($("seller-maroof").value || "").trim();
+      const url = code ? `https://maroof.sa/${code}` : "https://maroof.sa";
+      const qrM = $("qrcode-maroof"); qrM.innerHTML = "";
+      if (typeof QRCode !== "undefined") new QRCode(qrM, { text: url, width:112, height:112 });
+    }
+
+    // Tabs
+    function showForm(){ $("form-section").style.display=""; $("preview-section").style.display="none"; $("tab-form").classList.add("active"); $("tab-preview").classList.remove("active"); }
+    function showPreview(){ $("form-section").style.display="none"; $("preview-section").style.display=""; $("tab-preview").classList.add("active"); $("tab-form").classList.remove("active"); renderPreview(); }
+
+    $("tab-form").addEventListener("click", showForm);
+    $("tab-preview").addEventListener("click", showPreview);
+    $("go-form").addEventListener("click", showForm);
+    $("go-preview").addEventListener("click", showPreview);
+
+    $("btn-print").addEventListener("click", () => { showPreview(); setTimeout(() => window.print(), 50); });
+
+    // Inputs re-render
+    [
+      "seller-name","seller-vat","seller-cr","seller-addr","seller-phone","seller-email","seller-maroof",
+      "buyer-name","buyer-vat","buyer-cr",
+      "inv-number","inv-ref","inv-date","inv-time","inv-currency","inv-vat","inv-discount","inv-notes"
+    ].forEach(id => $(id).addEventListener("input", renderPreview));
+
+    // Logo upload handlers
+    $("seller-logo").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { logoData = reader.result; renderPreview(); };
+      reader.readAsDataURL(file);
+    });
+    $("btn-clear-logo").addEventListener("click", () => { logoData = ""; $("seller-logo").value = ""; renderPreview(); });
+
+    // Items editor
+    $("btn-add").addEventListener("click", () => { items.push({ name: "", qty: 1, price: 0 }); renderItemsEditor(); renderPreview(); });
+
+    renderItemsEditor();
+    renderPreview();
+  </script>
+</body>
+</html>
